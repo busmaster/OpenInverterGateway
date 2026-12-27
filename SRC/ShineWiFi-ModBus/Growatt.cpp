@@ -33,6 +33,8 @@ ModbusMaster Modbus;
 Growatt::Growatt() {
   _eDevice = Undef_stick;
   _PacketCnt = 0;
+  _PowerHistoryCount = 0;
+  _PowerHistoryNext = 0;
 
   handlers = std::map<String, CommandHandlerFunc>();
 
@@ -231,7 +233,37 @@ bool Growatt::ReadData() {
 
   _PacketCnt++;
   _GotData = ReadInputRegisters() && ReadHoldingRegisters();
+  if (_GotData) {
+    recordPowerHistory();
+  }
   return _GotData;
+}
+
+void Growatt::recordPowerHistory() {
+  double inputPower = 0.0;
+  double outputPower = 0.0;
+
+#if SIMULATE_INVERTER == 1
+  inputPower = 230.0;
+  outputPower = 0.0;
+#else
+  if (!GetSingleValueByName("InputPower", inputPower)) {
+    GetSingleValueByName("DcPower", inputPower);
+  }
+  if (!GetSingleValueByName("OutputPower", outputPower)) {
+    GetSingleValueByName("AcPower", outputPower);
+  }
+#endif
+
+  _PowerHistory[_PowerHistoryNext] = {
+      millis(),
+      static_cast<float>(inputPower),
+      static_cast<float>(outputPower)};
+  _PowerHistoryNext =
+      (_PowerHistoryNext + 1) % POWER_HISTORY_MAX_SAMPLES;
+  if (_PowerHistoryCount < POWER_HISTORY_MAX_SAMPLES) {
+    _PowerHistoryCount++;
+  }
 }
 
 sGrowattModbusReg_t Growatt::GetInputRegister(uint16_t reg) {
@@ -635,6 +667,21 @@ void Growatt::CreateUIJson(JsonDocument& doc, const String& Hostname) {
   arr.add("kWh");
   arr.add(false);
 #endif  // SIMULATE_INVERTER
+
+  JsonArray firmwareTime = doc.createNestedArray("PowerHistoryNow");
+  firmwareTime.add(millis());
+
+  JsonArray history = doc.createNestedArray("PowerHistory");
+  uint16_t oldest =
+      _PowerHistoryCount < POWER_HISTORY_MAX_SAMPLES ? 0 : _PowerHistoryNext;
+  for (uint16_t i = 0; i < _PowerHistoryCount; i++) {
+    uint16_t index =
+        (oldest + i) % POWER_HISTORY_MAX_SAMPLES;
+    JsonArray sample = history.createNestedArray();
+    sample.add(_PowerHistory[index].timestampMs);
+    sample.add(_PowerHistory[index].inputPower);
+    sample.add(_PowerHistory[index].outputPower);
+  }
 
   if (doc.overflowed()) {
     Log.println(

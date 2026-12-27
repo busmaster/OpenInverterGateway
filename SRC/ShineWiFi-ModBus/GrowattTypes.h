@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 #include <StreamUtils.h>
 
-#define JSON_DOCUMENT_SIZE 4096
+#define JSON_DOCUMENT_SIZE 16384
 #define BUFFER_SIZE 256
 
 typedef enum {

@@ -38,6 +38,16 @@ class Growatt {
                      const String& Hostname);
 
  private:
+   static const uint16_t POWER_HISTORY_MAX_SAMPLES = 360;
+   struct PowerHistorySample {
+     uint32_t timestampMs;
+     float inputPower;
+     float outputPower;
+   };
+   PowerHistorySample _PowerHistory[POWER_HISTORY_MAX_SAMPLES];
+   uint16_t _PowerHistoryCount;
+   uint16_t _PowerHistoryNext;
+
   eDevice_t _eDevice;
   bool _GotData;
   uint32_t _PacketCnt;
@@ -61,4 +71,5 @@ class Growatt {
   std::tuple<bool, String> handleModbusSet(const JsonDocument& req,
                                            JsonDocument& res,
                                            Growatt& inverter);
+  void recordPowerHistory();
 };

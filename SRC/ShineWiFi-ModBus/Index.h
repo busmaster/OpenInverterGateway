@@ -774,21 +774,78 @@ copies or substantial portions of the Software. -->
     function updateDashboard(payload) {
         const now = new Date();
         const timeLabel = formatTime(now);
-        chartData.labels.push(timeLabel);
-        chartTimestamps.push(now.getTime());
-
         const plottedKeys = new Set();
         for (const [key, reading] of Object.entries(payload)) {
             if (!Array.isArray(reading)) continue;
             if (key.toLowerCase() === 'hostname') continue;
+            if (key === 'PowerHistory' || key === 'PowerHistoryNow') continue;
 
             const [value, unit, shouldPlot] = reading;
             const elements = getMetricCard(key);
             elements.value.textContent = value == null ? '—' : String(value);
             elements.unit.textContent = unit || '';
+            if (shouldPlot && key !== 'InverterTemperature') plottedKeys.add(key);
+        }
 
-            if (shouldPlot && key !== 'InverterTemperature') {
-                plottedKeys.add(key);
+        if (Array.isArray(payload.PowerHistory) &&
+            Array.isArray(payload.PowerHistoryNow)) {
+            chartData.labels = [];
+            chartTimestamps.length = 0;
+            chartData.datasets = [];
+            chartDatasets.clear();
+
+            const dcDataset = {
+                label: 'DC Input',
+                data: [],
+                borderColor: chartColors[0],
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.32,
+                spanGaps: true
+            };
+            const acDataset = {
+                label: 'AC Output',
+                data: [],
+                borderColor: chartColors[1],
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.32,
+                spanGaps: true
+            };
+
+            const firmwareNow = Number(payload.PowerHistoryNow[0]);
+            for (const sample of payload.PowerHistory) {
+                if (!Array.isArray(sample) || sample.length < 3) continue;
+                const firmwareTimestamp = Number(sample[0]);
+                let ageMs = firmwareNow - firmwareTimestamp;
+                if (ageMs < 0) ageMs += 0x100000000;
+                if (!Number.isFinite(ageMs) || ageMs < 0 ||
+                    ageMs > historyDurationMs) continue;
+
+                const sampleTime = now.getTime() - ageMs;
+                chartTimestamps.push(sampleTime);
+                chartData.labels.push(formatTime(new Date(sampleTime)));
+
+                const dcValue = Number(sample[1]);
+                const acValue = Number(sample[2]);
+                dcDataset.data.push(Number.isFinite(dcValue) ? dcValue : null);
+                acDataset.data.push(Number.isFinite(acValue) ? acValue : null);
+            }
+
+            if (chartData.labels.length > 0) {
+                chartData.datasets.push(dcDataset, acDataset);
+                chartDatasets.set('InputPower', dcDataset);
+                chartDatasets.set('OutputPower', acDataset);
+            }
+        } else {
+            chartData.labels.push(timeLabel);
+            chartTimestamps.push(now.getTime());
+
+            for (const key of plottedKeys) {
+                const reading = payload[key];
+                if (!Array.isArray(reading)) continue;
                 let dataset = chartDatasets.get(key);
                 if (!dataset) {
                     dataset = {
@@ -808,20 +865,20 @@ copies or substantial portions of the Software. -->
                     chartDatasets.set(key, dataset);
                     chartData.datasets.push(dataset);
                 }
-                const numericValue = Number(value);
+                const numericValue = Number(reading[0]);
                 dataset.data.push(Number.isFinite(numericValue) ? numericValue : null);
             }
-        }
 
-        for (const [key, dataset] of chartDatasets) {
-            if (!plottedKeys.has(key)) dataset.data.push(null);
-        }
+            for (const [key, dataset] of chartDatasets) {
+                if (!plottedKeys.has(key)) dataset.data.push(null);
+            }
 
-        while (chartTimestamps.length > 0 &&
-               chartTimestamps[0] < now.getTime() - historyDurationMs) {
-            chartTimestamps.shift();
-            chartData.labels.shift();
-            for (const dataset of chartData.datasets) dataset.data.shift();
+            while (chartTimestamps.length > 0 &&
+                   chartTimestamps[0] < now.getTime() - historyDurationMs) {
+                chartTimestamps.shift();
+                chartData.labels.shift();
+                for (const dataset of chartData.datasets) dataset.data.shift();
+            }
         }
 
         const emptyState = document.getElementById('emptyState');
