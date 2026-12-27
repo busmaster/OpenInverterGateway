@@ -64,11 +64,9 @@ bool ShineMqtt::mqttReconnect() {
 
     // Run only once every 5 seconds
     this->previousConnectTryMillis = millis();
-    // Attempt to connect with last will
+    // Connect without a MQTT Last Will/Testament message
     if (this->mqttclient.connect(getId().c_str(), this->mqttconfig.user.c_str(),
-                                 this->mqttconfig.pwd.c_str(),
-                                 this->mqttconfig.topic.c_str(), 1, 1,
-                                 "{\"InverterStatus\": -1 }")) {
+                                 this->mqttconfig.pwd.c_str())) {
       Log.println(F("connected"));
 
       String commandTopic = this->mqttconfig.topic + "/command/#";
