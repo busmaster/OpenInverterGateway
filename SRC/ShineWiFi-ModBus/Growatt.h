@@ -39,14 +39,15 @@ class Growatt {
 
  private:
    static const uint16_t POWER_HISTORY_MAX_SAMPLES = 360;
+   static const uint32_t POWER_HISTORY_SAMPLE_INTERVAL_MS = 10000;
    struct PowerHistorySample {
-     uint32_t timestampMs;
      float inputPower;
      float outputPower;
    };
    PowerHistorySample _PowerHistory[POWER_HISTORY_MAX_SAMPLES];
    uint16_t _PowerHistoryCount;
    uint16_t _PowerHistoryNext;
+   uint32_t _PowerHistoryLastSampleMs;
 
   eDevice_t _eDevice;
   bool _GotData;

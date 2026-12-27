@@ -577,6 +577,11 @@ void sendJsonSite(void) {
 }
 
 void sendUiJsonSite(void) {
+  if (!readoutSucceeded) {
+    httpServer.send(503, F("text/plain"), F("Service Unavailable"));
+    return;
+  }
+
   DynamicJsonDocument doc(JSON_DOCUMENT_SIZE);
   Inverter.CreateUIJson(doc, Config.hostname);
 

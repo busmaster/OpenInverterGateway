@@ -548,9 +548,9 @@ copies or substantial portions of the Software. -->
                 <div class="panel-heading">
                     <div>
                         <h3 class="panel-title" id="chartTitle">Power History</h3>
-                        <p class="panel-description">Live measurements from the last 30 minutes</p>
+                        <p class="panel-description">Live measurements from the last 60 minutes</p>
                     </div>
-                    <p class="refresh-note">Refreshes every 5 seconds</p>
+                    <p class="refresh-note">New samples every 10 seconds</p>
                 </div>
                 <div class="chart-wrap">
                     <canvas id="powerChart" aria-label="Inverter measurement history" role="img"></canvas>
@@ -570,10 +570,11 @@ copies or substantial portions of the Software. -->
 <script>
     const chartColors = ['#d95d78', '#e2933c', '#15937d', '#5678c8', '#8a66bb', '#c5a13a', '#647782'];
     const chartData = { labels: [], datasets: [] };
-    const chartTimestamps = [];
     const metricElements = new Map();
-    const chartDatasets = new Map();
-    const historyDurationMs = 30 * 60 * 1000;
+    const historyDurationMs = 60 * 60 * 1000;
+    const historyIntervalMs = 10000;
+    const historyPointCount = historyDurationMs / historyIntervalMs + 1;
+    const dashboardRefreshIntervalMs = 5000;
     const dataContainer = document.getElementById('DataContainer');
     const metricGroups = new Map();
     const getThemeColor = name =>
@@ -604,6 +605,24 @@ copies or substantial portions of the Software. -->
         dataContainer.appendChild(group);
         metricGroups.set(key, { group, readings });
     }
+
+    function createPowerDataset(label, color) {
+        return {
+            label,
+            data: Array(historyPointCount).fill(0),
+            borderColor: color,
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.32,
+            spanGaps: true
+        };
+    }
+
+    const dcDataset = createPowerDataset('DC Input', chartColors[0]);
+    const acDataset = createPowerDataset('AC Output', chartColors[1]);
+    chartData.datasets.push(dcDataset, acDataset);
+    updatePowerHistory({}, new Date());
 
     if (typeof Chart !== 'undefined') {
         chart = new Chart(document.getElementById('powerChart'), {
@@ -697,6 +716,54 @@ copies or substantial portions of the Software. -->
             .join(':');
     }
 
+    function updatePowerHistory(payload, now) {
+        const historyCount = Number(payload.PowerHistoryCount);
+        const lastSampleAgeMs = Number(payload.PowerHistoryAgeMs);
+        const startTime = now.getTime() - historyDurationMs;
+        const startAligned = Math.floor(startTime / historyIntervalMs) * historyIntervalMs;
+
+        chartData.labels = Array.from({ length: historyPointCount }, (_, index) =>
+            formatTime(new Date(startAligned + index * historyIntervalMs)));
+        dcDataset.data.fill(null);
+        acDataset.data.fill(null);
+
+        if (!Array.isArray(payload.PowerHistory) ||
+            !Number.isInteger(historyCount) ||
+            historyCount < 1 ||
+            !Number.isFinite(lastSampleAgeMs) ||
+            lastSampleAgeMs < 0) {
+            dcDataset.data.fill(0);
+            acDataset.data.fill(0);
+            return;
+        }
+
+        const sampleCount = Math.min(historyCount, Math.floor(payload.PowerHistory.length / 2));
+        let firstSampleIndex = historyPointCount;
+        for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++) {
+            const ageMs = lastSampleAgeMs +
+                (sampleCount - 1 - sampleIndex) * historyIntervalMs;
+            if (ageMs > historyDurationMs) continue;
+
+            const sampleTime = now.getTime() - ageMs;
+            const index = Math.round((sampleTime - startAligned) / historyIntervalMs);
+            if (index < 0 || index >= historyPointCount) continue;
+
+            firstSampleIndex = Math.min(firstSampleIndex, index);
+            const dcValue = Number(payload.PowerHistory[sampleIndex * 2]);
+            const acValue = Number(payload.PowerHistory[sampleIndex * 2 + 1]);
+            dcDataset.data[index] = Number.isFinite(dcValue) ? dcValue : 0;
+            acDataset.data[index] = Number.isFinite(acValue) ? acValue : 0;
+        }
+
+        if (firstSampleIndex === historyPointCount) {
+            dcDataset.data.fill(0);
+            acDataset.data.fill(0);
+        } else {
+            dcDataset.data.fill(0, 0, firstSampleIndex);
+            acDataset.data.fill(0, 0, firstSampleIndex);
+        }
+    }
+
     function getMetricGroup(key) {
         if (/^PV1(?:Voltage|InputCurrent|InputPower|Power)$/.test(key)) return 'string1';
         if (/^PV2(?:Voltage|InputCurrent|InputPower|Power)$/.test(key)) return 'string2';
@@ -773,113 +840,20 @@ copies or substantial portions of the Software. -->
 
     function updateDashboard(payload) {
         const now = new Date();
-        const timeLabel = formatTime(now);
-        const plottedKeys = new Set();
         for (const [key, reading] of Object.entries(payload)) {
             if (!Array.isArray(reading)) continue;
             if (key.toLowerCase() === 'hostname') continue;
-            if (key === 'PowerHistory' || key === 'PowerHistoryNow') continue;
+            if (key === 'PowerHistory' ||
+                key === 'PowerHistoryCount' ||
+                key === 'PowerHistoryAgeMs') continue;
 
-            const [value, unit, shouldPlot] = reading;
+            const [value, unit] = reading;
             const elements = getMetricCard(key);
             elements.value.textContent = value == null ? '—' : String(value);
             elements.unit.textContent = unit || '';
-            if (shouldPlot && key !== 'InverterTemperature') plottedKeys.add(key);
         }
 
-        if (Array.isArray(payload.PowerHistory) &&
-            Array.isArray(payload.PowerHistoryNow)) {
-            chartData.labels = [];
-            chartTimestamps.length = 0;
-            chartData.datasets = [];
-            chartDatasets.clear();
-
-            const dcDataset = {
-                label: 'DC Input',
-                data: [],
-                borderColor: chartColors[0],
-                backgroundColor: 'transparent',
-                borderWidth: 2,
-                pointRadius: 0,
-                tension: 0.32,
-                spanGaps: true
-            };
-            const acDataset = {
-                label: 'AC Output',
-                data: [],
-                borderColor: chartColors[1],
-                backgroundColor: 'transparent',
-                borderWidth: 2,
-                pointRadius: 0,
-                tension: 0.32,
-                spanGaps: true
-            };
-
-            const firmwareNow = Number(payload.PowerHistoryNow[0]);
-            for (const sample of payload.PowerHistory) {
-                if (!Array.isArray(sample) || sample.length < 3) continue;
-                const firmwareTimestamp = Number(sample[0]);
-                let ageMs = firmwareNow - firmwareTimestamp;
-                if (ageMs < 0) ageMs += 0x100000000;
-                if (!Number.isFinite(ageMs) || ageMs < 0 ||
-                    ageMs > historyDurationMs) continue;
-
-                const sampleTime = now.getTime() - ageMs;
-                chartTimestamps.push(sampleTime);
-                chartData.labels.push(formatTime(new Date(sampleTime)));
-
-                const dcValue = Number(sample[1]);
-                const acValue = Number(sample[2]);
-                dcDataset.data.push(Number.isFinite(dcValue) ? dcValue : null);
-                acDataset.data.push(Number.isFinite(acValue) ? acValue : null);
-            }
-
-            if (chartData.labels.length > 0) {
-                chartData.datasets.push(dcDataset, acDataset);
-                chartDatasets.set('InputPower', dcDataset);
-                chartDatasets.set('OutputPower', acDataset);
-            }
-        } else {
-            chartData.labels.push(timeLabel);
-            chartTimestamps.push(now.getTime());
-
-            for (const key of plottedKeys) {
-                const reading = payload[key];
-                if (!Array.isArray(reading)) continue;
-                let dataset = chartDatasets.get(key);
-                if (!dataset) {
-                    dataset = {
-                        label: key === 'InputPower'
-                            ? 'DC Input'
-                            : key === 'OutputPower'
-                                ? 'AC Output'
-                                : key,
-                        data: Array(chartData.labels.length - 1).fill(null),
-                        borderColor: chartColors[chartData.datasets.length % chartColors.length],
-                        backgroundColor: 'transparent',
-                        borderWidth: 2,
-                        pointRadius: 0,
-                        tension: 0.32,
-                        spanGaps: true
-                    };
-                    chartDatasets.set(key, dataset);
-                    chartData.datasets.push(dataset);
-                }
-                const numericValue = Number(reading[0]);
-                dataset.data.push(Number.isFinite(numericValue) ? numericValue : null);
-            }
-
-            for (const [key, dataset] of chartDatasets) {
-                if (!plottedKeys.has(key)) dataset.data.push(null);
-            }
-
-            while (chartTimestamps.length > 0 &&
-                   chartTimestamps[0] < now.getTime() - historyDurationMs) {
-                chartTimestamps.shift();
-                chartData.labels.shift();
-                for (const dataset of chartData.datasets) dataset.data.shift();
-            }
-        }
+        updatePowerHistory(payload, now);
 
         const emptyState = document.getElementById('emptyState');
         if (emptyState) emptyState.remove();
@@ -903,10 +877,11 @@ copies or substantial portions of the Software. -->
             updateDashboard(payload);
         } catch (error) {
             setConnectionState('offline', 'Connection issue');
-            document.getElementById('lastUpdated').textContent = 'Retrying in 5 seconds';
+            document.getElementById('lastUpdated').textContent =
+                'Retrying in ' + dashboardRefreshIntervalMs / 1000 + ' seconds';
             console.error('Unable to refresh inverter readings:', error);
         } finally {
-            window.setTimeout(refreshDashboard, 5000);
+            window.setTimeout(refreshDashboard, dashboardRefreshIntervalMs);
         }
     }
 

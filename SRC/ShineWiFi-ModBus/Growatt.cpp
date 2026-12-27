@@ -35,6 +35,7 @@ Growatt::Growatt() {
   _PacketCnt = 0;
   _PowerHistoryCount = 0;
   _PowerHistoryNext = 0;
+  _PowerHistoryLastSampleMs = 0;
 
   handlers = std::map<String, CommandHandlerFunc>();
 
@@ -240,6 +241,12 @@ bool Growatt::ReadData() {
 }
 
 void Growatt::recordPowerHistory() {
+  const uint32_t now = millis();
+  if (_PowerHistoryCount > 0 &&
+      now - _PowerHistoryLastSampleMs < POWER_HISTORY_SAMPLE_INTERVAL_MS) {
+    return;
+  }
+
   double inputPower = 0.0;
   double outputPower = 0.0;
 
@@ -256,9 +263,9 @@ void Growatt::recordPowerHistory() {
 #endif
 
   _PowerHistory[_PowerHistoryNext] = {
-      millis(),
       static_cast<float>(inputPower),
       static_cast<float>(outputPower)};
+  _PowerHistoryLastSampleMs = now;
   _PowerHistoryNext =
       (_PowerHistoryNext + 1) % POWER_HISTORY_MAX_SAMPLES;
   if (_PowerHistoryCount < POWER_HISTORY_MAX_SAMPLES) {
@@ -668,19 +675,17 @@ void Growatt::CreateUIJson(JsonDocument& doc, const String& Hostname) {
   arr.add(false);
 #endif  // SIMULATE_INVERTER
 
-  JsonArray firmwareTime = doc.createNestedArray("PowerHistoryNow");
-  firmwareTime.add(millis());
-
+  doc["PowerHistoryCount"] = _PowerHistoryCount;
+  doc["PowerHistoryAgeMs"] =
+      _PowerHistoryCount > 0 ? millis() - _PowerHistoryLastSampleMs : 0;
   JsonArray history = doc.createNestedArray("PowerHistory");
   uint16_t oldest =
       _PowerHistoryCount < POWER_HISTORY_MAX_SAMPLES ? 0 : _PowerHistoryNext;
   for (uint16_t i = 0; i < _PowerHistoryCount; i++) {
     uint16_t index =
         (oldest + i) % POWER_HISTORY_MAX_SAMPLES;
-    JsonArray sample = history.createNestedArray();
-    sample.add(_PowerHistory[index].timestampMs);
-    sample.add(_PowerHistory[index].inputPower);
-    sample.add(_PowerHistory[index].outputPower);
+    history.add(_PowerHistory[index].inputPower);
+    history.add(_PowerHistory[index].outputPower);
   }
 
   if (doc.overflowed()) {
