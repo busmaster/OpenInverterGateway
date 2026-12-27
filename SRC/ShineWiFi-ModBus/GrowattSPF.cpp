@@ -9,7 +9,7 @@
 
 void init_growattSPF(sProtocolDefinition_t& Protocol, Growatt& inverter) {
   // definition of input registers
-  Protocol.InputRegisterCount = 27;
+  Protocol.InputRegisterCount = 20;
   // address, value, size, name, multiplier, unit, frontend, plot
   Protocol.InputRegisters[SPF_I_STATUS] = sGrowattModbusReg_t{
       0, 0, SIZE_16BIT, F("InverterStatus"), 1, 1, NONE, true, false};  // #1
@@ -17,12 +17,6 @@ void init_growattSPF(sProtocolDefinition_t& Protocol, Growatt& inverter) {
       1, 0, SIZE_16BIT, F("PV1Voltage"), 0.1, 0.1, VOLTAGE, true, false};  // #2
   Protocol.InputRegisters[SPF_PV2_V] = sGrowattModbusReg_t{
       2, 0, SIZE_16BIT, F("PV2Voltage"), 0.1, 0.1, VOLTAGE, true, false};  // #3
-  Protocol.InputRegisters[SPF_PV1_CHGW] = sGrowattModbusReg_t{
-      3,       0,    SIZE_32BIT, F("PV1ChargePwr"), 0.1, 0.1,
-      POWER_W, true, false};  // #4
-  Protocol.InputRegisters[SPF_PV2_CHGW] = sGrowattModbusReg_t{
-      5,       0,    SIZE_32BIT, F("PV2ChargePwr"), 0.1, 0.1,
-      POWER_W, true, false};  // #5
   Protocol.InputRegisters[SPF_BUCK1_I] = sGrowattModbusReg_t{
       7,       0,    SIZE_16BIT, F("Buck1Current"), 0.1, 0.1,
       CURRENT, true, false};  // #6
@@ -34,16 +28,6 @@ void init_growattSPF(sProtocolDefinition_t& Protocol, Growatt& inverter) {
       POWER_W, true, true};  // #8
   Protocol.InputRegisters[SPF_OUT_VA] = sGrowattModbusReg_t{
       11, 0, SIZE_32BIT, F("OutVA"), 0.1, 0.1, VA, true, false};  // #9
-  Protocol.InputRegisters[SPF_AC_CHGPWR] =
-      sGrowattModbusReg_t{13,      0,    SIZE_32BIT, F("ACChargePwr"), 0.1, 0.1,
-                          POWER_W, true, true};  // #10
-  Protocol.InputRegisters[SPF_AC_CHGVA] = sGrowattModbusReg_t{
-      15, 0, SIZE_32BIT, F("ACChargeVA"), 0.1, 0.1, VA, true, false};  // #11
-  Protocol.InputRegisters[SPF_BATT_V] = sGrowattModbusReg_t{
-      17,      0,    SIZE_16BIT, F("BattVoltage"), 0.01, 0.01,
-      VOLTAGE, true, false};  // #12
-  Protocol.InputRegisters[SPF_BATT_SOC] = sGrowattModbusReg_t{
-      18, 0, SIZE_16BIT, F("BattSOC"), 1, 1, PERCENTAGE, true, false};  // #13
   Protocol.InputRegisters[SPF_BUS_V] =
       sGrowattModbusReg_t{19,      0,    SIZE_16BIT, F("BusVoltage"), 0.1, 0.1,
                           VOLTAGE, true, false};  // #14
@@ -81,12 +65,10 @@ void init_growattSPF(sProtocolDefinition_t& Protocol, Growatt& inverter) {
       36, 0, SIZE_32BIT, F("ACInPwr"), 0.1, 0.1, POWER_W, true, true};  // #25
   Protocol.InputRegisters[SPF_AC_INVA] = sGrowattModbusReg_t{
       38, 0, SIZE_32BIT, F("ACInVA"), 0.1, 0.1, VA, true, false};  // #26
-  Protocol.InputRegisters[SPF_BATT_PWR] = sGrowattModbusReg_t{
-      77, 0, SIZE_32BIT, F("BattPwr"), 0.1, 0.1, POWER_W, true, false};  // #27
-
-  Protocol.InputFragmentCount = 2;
-  Protocol.InputReadFragments[0] = sGrowattReadFragment_t{0, 40};
-  Protocol.InputReadFragments[1] = sGrowattReadFragment_t{77, 79};
+  Protocol.InputFragmentCount = 3;
+  Protocol.InputReadFragments[0] = sGrowattReadFragment_t{0, 3};
+  Protocol.InputReadFragments[1] = sGrowattReadFragment_t{7, 6};
+  Protocol.InputReadFragments[2] = sGrowattReadFragment_t{19, 21};
 
   Protocol.HoldingRegisterCount = 0;
   Protocol.HoldingFragmentCount = 0;

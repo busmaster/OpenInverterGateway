@@ -5,7 +5,7 @@
 
 void init_growattBP(sProtocolDefinition_t& Protocol, Growatt& inverter) {
   // definition of input registers
-  Protocol.InputRegisterCount = 32;
+  Protocol.InputRegisterCount = 29;
 
   // address, value, size, name, multiplier, resolution, unit, frontend, plot
 
@@ -107,21 +107,9 @@ void init_growattBP(sProtocolDefinition_t& Protocol, Growatt& inverter) {
       94,          0,     SIZE_16BIT, F("TemperatureInsideIPM"), 0.1, 0.1,
       TEMPERATURE, false, false};  // #29
 
-  // battery
-  Protocol.InputRegisters[BP_BAT_PERCENTAGE] = sGrowattModbusReg_t{
-      4014,       0,    SIZE_16BIT, F("BatteryPercentage"), 1, 1,
-      PERCENTAGE, true, true};  // #30
-  Protocol.InputRegisters[BP_BAT_CHARGE_POWER] = sGrowattModbusReg_t{
-      4023,    0,    SIZE_32BIT, F("BatteryCharge"), 0.1, 0.1,
-      POWER_W, true, true};  // #31
-  Protocol.InputRegisters[BP_BAT_DISCHARGE_POWER] = sGrowattModbusReg_t{
-      4021,    0,    SIZE_32BIT, F("BatteryDischarge"), 0.1, 0.1,
-      POWER_W, true, true};  // #32
-
-  Protocol.InputFragmentCount = 3;
+  Protocol.InputFragmentCount = 2;
   Protocol.InputReadFragments[0] = sGrowattReadFragment_t{0, 50};
   Protocol.InputReadFragments[1] = sGrowattReadFragment_t{50, 50};
-  Protocol.InputReadFragments[2] = sGrowattReadFragment_t{4014, 20};
 
   Protocol.HoldingRegisterCount = 0;
   Protocol.HoldingFragmentCount = 0;

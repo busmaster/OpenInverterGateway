@@ -137,15 +137,6 @@ The following MQTT commands are defined for protocol 1.24:
 ```plaintext
 datetime/get
 datetime/set
-batteryfirst/get
-batteryfirst/set/powerrate
-batteryfirst/set/stopsoc
-batteryfirst/set/acchargeenabled
-batteryfirst/set/timeslot
-gridfirst/get
-gridfirst/set/powerrate
-gridfirst/set/stopsoc
-gridfirst/set/timeslot
 power/get/activerate
 power/set/activerate
 ```
@@ -229,12 +220,6 @@ Subscribe to MQTT events from the stick:
 
 ```shell
 mosquitto_sub -h <ip> -u <mqttuser> -P <mqttpw> -t "energytest/" -v
-```
-
-Get battery first state:
-
-```shell
-mosquitto_pub -h <ip> -u <mqttuser> -P <mqttpw> -m "{\"correlationId\": \"ha-batteryfirst-get\"}" -t energytest/solar/command/batteryfirst/get
 ```
 
 Example how to limit output power in percent via `mosquitto_pub` from cli:

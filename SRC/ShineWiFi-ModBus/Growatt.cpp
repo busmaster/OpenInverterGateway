@@ -178,8 +178,6 @@ bool Growatt::ReadInputRegisters() {
 #if GROWATT_MODBUS_VERSION == 3000
   _Protocol.InputRegisters[P3000_INVERTER_STATUS].value &= 0xff;
   _Protocol.InputRegisters[P3000_INVERTER_RUNSTATE].value >>= 8;
-  _Protocol.InputRegisters[P3000_BDC_SYSSTATE].value &= 0xff;
-  _Protocol.InputRegisters[P3000_BDC_SYSMODE].value >>= 8;
 #endif
   return true;
 }
@@ -521,12 +519,29 @@ void Growatt::CreateUIJson(JsonDocument& doc, const String& Hostname) {
                            "Hz", "°C", "VA",  "mA", "kOhm", "var"};
   const char* statusStr[] = {"(Waiting)", "(Normal Operation)", "", "(Error)"};
   const int statusStrLength = sizeof(statusStr) / sizeof(char*);
-  const char* priorityStr[] = {"(Load First)", "(Battery First)",
-                               "(Grid First)"};
-  const int priorityStrLength = sizeof(priorityStr) / sizeof(char*);
-  const char* bdcModeStr[] = {"(idle)", "(charging)", "(discharging)"};
-  const int bdcModeStrLength = sizeof(bdcModeStr) / sizeof(char*);
+  const auto includeInUI = [](const sGrowattModbusReg_t& reg) {
+    if (reg.frontend || reg.plot) return true;
 
+    const String name(reg.name);
+    return name == F("PV1Voltage") || name == F("PV1InputCurrent") ||
+           name == F("PV1InputPower") || name == F("PV1Power") ||
+           name == F("PV2Voltage") || name == F("PV2InputCurrent") ||
+           name == F("PV2InputPower") || name == F("PV2Power") ||
+           name == F("InverterTemperature") ||
+           name == F("TemperatureInsideIPM") ||
+           name == F("BoostTemperature") ||
+           name == F("InverterBoostTemperature") ||
+           name == F("InputPower") || name == F("OutputPower") ||
+           name == F("GridFrequency") ||
+           name == F("L1ThreePhaseGridVoltage") ||
+           name == F("L2ThreePhaseGridVoltage") ||
+           name == F("L3ThreePhaseGridVoltage") ||
+           name == F("L1ThreePhaseGridOutputCurrent") ||
+           name == F("L2ThreePhaseGridOutputCurrent") ||
+           name == F("L3ThreePhaseGridOutputCurrent") ||
+           name == F("TodayGenerateEnergy") ||
+           name == F("TotalGenerateEnergy");
+  };
   if (!Hostname.isEmpty()) {
     JsonArray arr = doc.createNestedArray("Hostname");
     arr.add(Hostname);
@@ -535,24 +550,16 @@ void Growatt::CreateUIJson(JsonDocument& doc, const String& Hostname) {
   }
 
   for (int i = 0; i < _Protocol.InputRegisterCount; i++) {
-    if (_Protocol.InputRegisters[i].frontend == true ||
-        _Protocol.InputRegisters[i].plot == true) {
+    if (includeInUI(_Protocol.InputRegisters[i])) {
       JsonArray arr = doc.createNestedArray(_Protocol.InputRegisters[i].name);
 
       // value
       arr.add(getRegValue(&_Protocol.InputRegisters[i]));
 
-      if ((String(_Protocol.InputRegisters[i].name) == F("InverterStatus") ||
-           String(_Protocol.InputRegisters[i].name) == F("BDCSysState")) &&
+      if (String(_Protocol.InputRegisters[i].name) == F("InverterStatus") &&
           _Protocol.InputRegisters[i].value < statusStrLength) {
         arr.add(statusStr[_Protocol.InputRegisters[i].value]);  // use unit for
                                                                 // status
-      } else if (String(_Protocol.InputRegisters[i].name) == F("BDCSysMode") &&
-                 _Protocol.InputRegisters[i].value < bdcModeStrLength) {
-        arr.add(bdcModeStr[_Protocol.InputRegisters[i].value]);
-      } else if (String(_Protocol.InputRegisters[i].name) == F("Priority") &&
-                 _Protocol.InputRegisters[i].value < priorityStrLength) {
-        arr.add(priorityStr[_Protocol.InputRegisters[i].value]);
       } else {
         arr.add(unitStr[_Protocol.InputRegisters[i].unit]);  // unit
       }

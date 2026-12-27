@@ -11,16 +11,10 @@ typedef enum {
   SPF_I_STATUS = 0,
   SPF_PV1_V,
   SPF_PV2_V,
-  SPF_PV1_CHGW,
-  SPF_PV2_CHGW,
   SPF_BUCK1_I,
   SPF_BUCK2_I,
   SPF_OUT_PWR,
   SPF_OUT_VA,
-  SPF_AC_CHGPWR,
-  SPF_AC_CHGVA,
-  SPF_BATT_V,
-  SPF_BATT_SOC,
   SPF_BUS_V,
   SPF_GRID_V,
   SPF_LINE_F,
@@ -33,8 +27,7 @@ typedef enum {
   SPF_BUCK1_T,
   SPF_BUCK2_T,
   SPF_AC_INPWR,
-  SPF_AC_INVA,
-  SPF_BATT_PWR
+  SPF_AC_INVA
 } eSPFInputRegisters_t;
 
 void init_growattSPF(sProtocolDefinition_t& Protocol, Growatt& inverter);

@@ -46,11 +46,6 @@ typedef enum {
   // temperature
   BP_TEMP1,
   BP_TEMP2,
-
-  // battery
-  BP_BAT_PERCENTAGE,
-  BP_BAT_CHARGE_POWER,
-  BP_BAT_DISCHARGE_POWER,
 } eP305InputRegisters_t;
 
 void init_growattBP(sProtocolDefinition_t& Protocol, Growatt& inverter);

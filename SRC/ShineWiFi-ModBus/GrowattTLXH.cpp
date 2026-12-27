@@ -6,143 +6,6 @@
 #include "GrowattTLXH.h"
 #include <TLog.h>
 
-std::tuple<bool, String> setBDCDischargePowerRate(const JsonDocument& req,
-                                                  JsonDocument& res,
-                                                  Growatt& inverter) {
-  if (!req.containsKey("value")) {
-    return std::make_tuple(false, "'value' field is required");
-  }
-
-  uint16_t value = req["value"].as<uint16_t>();
-
-  if (!((value >= 0 && value <= 100))) {
-    return std::make_tuple(false, "'value' field not in range");
-  }
-
-#if SIMULATE_INVERTER != 1
-  if (!inverter.WriteHoldingReg(3036, value)) {
-    return std::make_tuple(false, "Failed to write BDCDischargePowerRate");
-  }
-#endif
-
-  return std::make_tuple(true, "Successfully updated BDCDischargePowerRate");
-};
-
-std::tuple<bool, String> setBDCDischargeStopSOC(const JsonDocument& req,
-                                                JsonDocument& res,
-                                                Growatt& inverter) {
-  if (!req.containsKey("value")) {
-    return std::make_tuple(false, "'value' field is required");
-  }
-
-  uint16_t value = req["value"].as<uint16_t>();
-
-  if (!((value >= 0 && value <= 100))) {
-    return std::make_tuple(false, "'value' field not in range");
-  }
-
-#if SIMULATE_INVERTER != 1
-  if (!inverter.WriteHoldingReg(3037, value)) {
-    return std::make_tuple(false, "Failed to write BDCDischargeStopSOC");
-  }
-#endif
-
-  return std::make_tuple(true, "Successfully updated BDCDischargeStopSOC");
-};
-
-std::tuple<bool, String> setBDCChargePowerRate(const JsonDocument& req,
-                                               JsonDocument& res,
-                                               Growatt& inverter) {
-  if (!req.containsKey("value")) {
-    return std::make_tuple(false, "'value' field is required");
-  }
-
-  uint16_t value = req["value"].as<uint16_t>();
-
-  if (!((value >= 0 && value <= 100))) {
-    return std::make_tuple(false, "'value' field not in range");
-  }
-
-#if SIMULATE_INVERTER != 1
-  if (!inverter.WriteHoldingReg(3047, value)) {
-    return std::make_tuple(false, "Failed to write BDCChargePowerRate");
-  }
-#endif
-
-  return std::make_tuple(true, "Successfully updated BDCChargePowerRate");
-};
-
-std::tuple<bool, String> setBDCChargeStopSOC(const JsonDocument& req,
-                                             JsonDocument& res,
-                                             Growatt& inverter) {
-  if (!req.containsKey("value")) {
-    return std::make_tuple(false, "'value' field is required");
-  }
-
-  uint16_t value = req["value"].as<uint16_t>();
-
-  if (!((value >= 0 && value <= 100))) {
-    return std::make_tuple(false, "'value' field not in range");
-  }
-
-#if SIMULATE_INVERTER != 1
-  if (!inverter.WriteHoldingReg(3048, value)) {
-    return std::make_tuple(false, "Failed to write BDCChargeStopSOC");
-  }
-#endif
-
-  return std::make_tuple(true, "Successfully updated BDCChargeStopSOC");
-};
-
-std::tuple<bool, String> setBDCACChargeEnabled(const JsonDocument& req,
-                                               JsonDocument& res,
-                                               Growatt& inverter) {
-  if (!req.containsKey("value")) {
-    return std::make_tuple(false, "'value' field is required");
-  }
-
-#if SIMULATE_INVERTER != 1
-  uint16_t value = req["value"].as<uint16_t>();
-  if (!inverter.WriteHoldingReg(3049, value)) {
-    return std::make_tuple(false, "Failed to write AC charge enabled");
-  }
-#endif
-
-  return std::make_tuple(true, "Successfully updated BDCACChargeEnabled");
-}
-
-std::tuple<bool, String> setPriority(const JsonDocument& req, JsonDocument& res,
-                                     Growatt& inverter) {
-  if (!req.containsKey("mode")) {
-    return std::make_tuple(false, "'mode' field is required");
-  }
-  uint16_t mode = req["mode"].as<uint16_t>();
-
-  if (mode > 2) {
-    return std::make_tuple(false,
-                           "Invalid priority mode! Select either 0 (load "
-                           "first), 1 (battery first) or 2 (grid first)");
-  }
-
-  uint16_t mode_raw[2] = {0};
-  if (mode == 1) {
-    mode_raw[0] = 40960;
-    mode_raw[1] = 5947;
-  }
-  if (mode == 2) {
-    mode_raw[0] = 49152;
-    mode_raw[1] = 5947;
-  }
-
-  if (!inverter.WriteHoldingRegFrag(3038, 2, mode_raw)) {
-    return std::make_tuple(false, "Failed to set priority mode");
-  }
-
-  return std::make_tuple(true, "success");
-}
-
-// TODO: add setters and getters for timeslots.
-
 void init_growattTLXH(sProtocolDefinition_t& Protocol, Growatt& inverter) {
   // definition of input registers
   Protocol.InputRegisterCount = P3000_INPUT_REGISTER_COUNT;
@@ -350,8 +213,6 @@ void init_growattTLXH(sProtocolDefinition_t& Protocol, Growatt& inverter) {
       3112, 0, SIZE_16BIT, F("AFCIStatus"), 1, 1, NONE, false, false};
   Protocol.InputRegisters[P3000_INV_START_DELAY] = sGrowattModbusReg_t{
       3115, 0, SIZE_16BIT, F("InvStartDelayTime"), 1, 1, SECONDS, false, false};
-  Protocol.InputRegisters[P3000_BDC_ONOFFSTATE] = sGrowattModbusReg_t{
-      3118, 0, SIZE_16BIT, F("BDCConnectState"), 1, 1, NONE, true, false};
   Protocol.InputRegisters[P3000_DRYCONTACTSTATE] = sGrowattModbusReg_t{
       3119, 0, SIZE_16BIT, F("DryContactState"), 1, 1, NONE, false, false};
   Protocol.InputRegisters[P3000_PSELF] = sGrowattModbusReg_t{
@@ -362,24 +223,6 @@ void init_growattTLXH(sProtocolDefinition_t& Protocol, Growatt& inverter) {
   // FRAGMENT 2: END
 
   // FRAGMENT 3: BEGIN
-  Protocol.InputRegisters[P3000_EDISCHR_TODAY] = sGrowattModbusReg_t{
-      3125,      0,    SIZE_32BIT, F("DischargeEnergyToday"), 0.1, 0.1,
-      POWER_KWH, true, false};
-  Protocol.InputRegisters[P3000_EDISCHR_TOTAL] = sGrowattModbusReg_t{
-      3127,      0,    SIZE_32BIT, F("DischargeEnergyTotal"), 0.1, 0.1,
-      POWER_KWH, true, false};
-  Protocol.InputRegisters[P3000_ECHR_TODAY] = sGrowattModbusReg_t{
-      3129,      0,    SIZE_32BIT, F("ChargeEnergyToday"), 0.1, 0.1,
-      POWER_KWH, true, false};
-  Protocol.InputRegisters[P3000_ECHR_TOTAL] = sGrowattModbusReg_t{
-      3131,      0,    SIZE_32BIT, F("ChargeEnergyTotal"), 0.1, 0.1,
-      POWER_KWH, true, false};
-  Protocol.InputRegisters[P3000_EACCHR_TODAY] = sGrowattModbusReg_t{
-      3133,      0,    SIZE_32BIT, F("ACChargeEnergyToday"), 0.1, 0.1,
-      POWER_KWH, true, false};
-  Protocol.InputRegisters[P3000_EACCHR_TOTAL] = sGrowattModbusReg_t{
-      3135,      0,    SIZE_32BIT, F("ACChargeEnergyTotal"), 0.1, 0.1,
-      POWER_KWH, true, false};
   Protocol.InputRegisters[P3000_ESYS_TOTAL] = sGrowattModbusReg_t{
       3137,      0,     SIZE_32BIT, F("SystemEnergyTotal"), 0.1, 0.1,
       POWER_KWH, false, false};
@@ -389,101 +232,26 @@ void init_growattTLXH(sProtocolDefinition_t& Protocol, Growatt& inverter) {
   Protocol.InputRegisters[P3000_ESELF_TOTAL] = sGrowattModbusReg_t{
       3141,      0,     SIZE_32BIT, F("SelfOutputEnergyTotal"), 0.1, 0.1,
       POWER_KWH, false, false};
-  Protocol.InputRegisters[P3000_PRIORITY] = sGrowattModbusReg_t{
-      3144, 0, SIZE_16BIT, F("Priority"), 1, 1, NONE, true, false};
-  Protocol.InputRegisters[P3000_BDC_DERATINGMODE] = sGrowattModbusReg_t{
-      3165, 0, SIZE_16BIT, F("BDCDeratingMode"), 1, 1, NONE, true, false};
-  Protocol.InputRegisters[P3000_BDC_SYSSTATE] = sGrowattModbusReg_t{
-      3166, 0, SIZE_16BIT, F("BDCSysState"), 1, 1, NONE, true, false};
-  Protocol.InputRegisters[P3000_BDC_SYSMODE] = sGrowattModbusReg_t{
-      3166, 0, SIZE_16BIT, F("BDCSysMode"), 1, 1, NONE, true, false};
-  Protocol.InputRegisters[P3000_BDC_FAULTCODE] = sGrowattModbusReg_t{
-      3167, 0, SIZE_16BIT, F("BDCFaultCode"), 1, 1, NONE, true, false};
-  Protocol.InputRegisters[P3000_BDC_WARNCODE] = sGrowattModbusReg_t{
-      3168, 0, SIZE_16BIT, F("BDCWarnCode"), 1, 1, NONE, true, false};
-  Protocol.InputRegisters[P3000_BDC_VBAT] = sGrowattModbusReg_t{
-      3169,    0,    SIZE_16BIT, F("BDCBatteryVoltage"), 0.01, 0.01,
-      VOLTAGE, true, false};
-  Protocol.InputRegisters[P3000_BDC_IBAT] = sGrowattModbusReg_t{
-      3170,    0,    SIZE_16BIT_S, F("BDCBatteryCurrent"), 0.1, 0.1,
-      CURRENT, true, false};
-  Protocol.InputRegisters[P3000_BDC_SOC] = sGrowattModbusReg_t{
-      3171,       0,    SIZE_16BIT, F("BDCStateOfCharge"), 1, 1,
-      PERCENTAGE, true, false};
-  Protocol.InputRegisters[P3000_BDC_VBUS1] = sGrowattModbusReg_t{
-      3172,    0,     SIZE_16BIT, F("BDCTotalBusVoltage"), 0.1, 0.1,
-      CURRENT, false, false};
-  Protocol.InputRegisters[P3000_BDC_VBUS2] = sGrowattModbusReg_t{
-      3173,    0,     SIZE_16BIT, F("BDCOnTheBusVoltage"), 0.1, 0.1,
-      CURRENT, false, false};
-  Protocol.InputRegisters[P3000_BDC_IBB] = sGrowattModbusReg_t{
-      3174,    0,     SIZE_16BIT, F("BDCBuckBoostCurrent"), 0.1, 0.1,
-      CURRENT, false, false};
-  Protocol.InputRegisters[P3000_BDC_ILLC] = sGrowattModbusReg_t{
-      3175, 0, SIZE_16BIT, F("BDCLlcCurrent"), 0.1, 0.1, CURRENT, false, false};
-  Protocol.InputRegisters[P3000_BDC_TEMPA] = sGrowattModbusReg_t{
-      3176,        0,    SIZE_16BIT, F("BDCTemperatureA"), 0.1, 0.1,
-      TEMPERATURE, true, false};
-  Protocol.InputRegisters[P3000_BDC_TEMPB] = sGrowattModbusReg_t{
-      3177,        0,     SIZE_16BIT, F("BDCTemperatureB"), 0.1, 0.1,
-      TEMPERATURE, false, false};
-  Protocol.InputRegisters[P3000_BDC_PDISCHR] = sGrowattModbusReg_t{
-      3178,    0,    SIZE_32BIT, F("BDCDischargePower"), 0.1, 0.1,
-      POWER_W, true, true};
-  Protocol.InputRegisters[P3000_BDC_PCHR] = sGrowattModbusReg_t{
-      3180, 0, SIZE_32BIT, F("BDCChargePower"), 0.1, 0.1, POWER_W, true, true};
-  Protocol.InputRegisters[P3000_BDC_EDISCHR_TOTAL] = sGrowattModbusReg_t{
-      3182,      0,     SIZE_32BIT, F("BDCDischargeEnergyTotal"), 0.1, 0.1,
-      POWER_KWH, false, false};
-  Protocol.InputRegisters[P3000_BDC_ECHR_TOTAL] = sGrowattModbusReg_t{
-      3184,      0,     SIZE_32BIT, F("BDCChargeEnergyTotal"), 0.1, 0.1,
-      POWER_KWH, false, false};
   // FRAGMENT 3: END
 
+  Protocol.InputFragmentCount = 0;
   Protocol.InputReadFragments[Protocol.InputFragmentCount++] =
       sGrowattReadFragment_t{3000, 63};
   Protocol.InputReadFragments[Protocol.InputFragmentCount++] =
-      sGrowattReadFragment_t{3063, 62};
+      sGrowattReadFragment_t{3063, 55};
   Protocol.InputReadFragments[Protocol.InputFragmentCount++] =
-      sGrowattReadFragment_t{3125, 61};
+      sGrowattReadFragment_t{3119, 6};
+  Protocol.InputReadFragments[Protocol.InputFragmentCount++] =
+      sGrowattReadFragment_t{3137, 6};
 
-  Protocol.HoldingRegisterCount = P3000_HOLING_REGISTER_COUNT;
+  Protocol.HoldingRegisterCount = 1;
 
-  // FRAGMENT 1: BEGIN
   Protocol.HoldingRegisters[P3000_ACTIVE_P_RATE] = sGrowattModbusReg_t{
       3, 0, SIZE_16BIT, F("ActivePowerRate"), 1, 1, PERCENTAGE, true, false};
-  // FRAGMENT 1: END
 
-  // FRAGMENT 2: BEGIN
-  // The BDCDischargePowerRate seems to apply to grid first AND load first mode.
-  // The BDCDischargeStopSOC applies to grid first mode only. If you want to
-  // prevent discharging set BDCDischargePowerRate to 0. The BDCChargePowerRate
-  // seems to apply to battery first AND load first mode. The BDCChargeStopSOC
-  // applies to battery first mode AND also to load first mode. If
-  // BDCChargeACEnabled is enabled the battery is charged up to BDCChargeStopSOC
-  // via AC.
-  Protocol.HoldingRegisters[P3000_BDC_DISCHARGE_P_RATE] = sGrowattModbusReg_t{
-      3036,       0,    SIZE_16BIT, F("BDCDischargePowerRate"), 1, 1,
-      PERCENTAGE, true, false};
-  Protocol.HoldingRegisters[P3000_BDC_DISCHARGE_STOPSOC] = sGrowattModbusReg_t{
-      3037,       0,    SIZE_16BIT, F("BDCDischargeStopSOC"), 1, 1,
-      PERCENTAGE, true, false};
-  Protocol.HoldingRegisters[P3000_BDC_CHARGE_P_RATE] = sGrowattModbusReg_t{
-      3047,       0,    SIZE_16BIT, F("BDCChargePowerRate"), 1, 1,
-      PERCENTAGE, true, false};
-  Protocol.HoldingRegisters[P3000_BDC_CHARGE_STOPSOC] = sGrowattModbusReg_t{
-      3048,       0,    SIZE_16BIT, F("BDCChargeStopSOC"), 1, 1,
-      PERCENTAGE, true, false};
-  Protocol.HoldingRegisters[P3000_BDC_CHARGE_AC_ENABLED] = sGrowattModbusReg_t{
-      3049, 0, SIZE_16BIT, F("BDCChargeACEnabled"), 1, 1, NONE, true, false};
-  // FRAGMENT 2: END
-
-  Protocol.HoldingRegisterCount = P3000_HOLING_REGISTER_COUNT;
-
+  Protocol.HoldingFragmentCount = 0;
   Protocol.HoldingReadFragments[Protocol.HoldingFragmentCount++] =
       sGrowattReadFragment_t{3, 1};
-  Protocol.HoldingReadFragments[Protocol.HoldingFragmentCount++] =
-      sGrowattReadFragment_t{3036, 14};
 
   // COMMANDS
 
@@ -492,17 +260,6 @@ void init_growattTLXH(sProtocolDefinition_t& Protocol, Growatt& inverter) {
 
   inverter.RegisterCommand("power/get/activerate", getPowerActiveRate);
   inverter.RegisterCommand("power/set/activerate", setPowerActiveRate);
-
-  inverter.RegisterCommand("bdc/set/dischargestopsoc", setBDCDischargeStopSOC);
-  inverter.RegisterCommand("bdc/set/dischargepowerrate",
-                           setBDCDischargePowerRate);
-
-  inverter.RegisterCommand("bdc/set/chargestopsoc", setBDCChargeStopSOC);
-  inverter.RegisterCommand("bdc/set/chargepowerrate", setBDCChargePowerRate);
-
-  inverter.RegisterCommand("bdc/set/acchargeenabled", setBDCACChargeEnabled);
-
-  inverter.RegisterCommand("priority/set", setPriority);
 
   Log.print(F("init_growattTLXH: number of input registers "));
   Log.print(Protocol.InputRegisterCount);
